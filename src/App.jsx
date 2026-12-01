@@ -5,7 +5,7 @@ import {
   Maximize2, Crop, RefreshCw
 } from 'lucide-react';
 
-const DEFAULT_TMDB_KEY = ""; 
+const DEFAULT_TMDB_KEY = ""; // Users can input TMDB API Key in app UI
 
 const CATEGORIES = [
   { id: 'all', name: '🔥 Trending', endpoint: '/trending/movie/week' },
@@ -28,11 +28,13 @@ export default function App() {
   const [searchResults, setSearchResults] = useState([]);
   const [loading, setLoading] = useState(false);
   
-  const [serverSource, setServerSource] = useState('server1');
-  const [aspectMode, setAspectMode] = useState('contain');
+  // Netflix Player Controls State
+  const [serverSource, setServerSource] = useState('server1'); // server1 = vidsrc.cc, server2 = vidsrc.me, server3 = 2embed
+  const [aspectMode, setAspectMode] = useState('contain'); // contain (fit), cover (crop/fill), fill
   const [isFullscreen, setIsFullscreen] = useState(false);
   const playerRef = useRef(null);
 
+  // Persistence
   const [watchlist, setWatchlist] = useState(() => JSON.parse(localStorage.getItem('mozihub_watchlist') || '[]'));
 
   useEffect(() => {
@@ -56,7 +58,7 @@ export default function App() {
         setHeroMovie({
           id: `550`,
           title: 'Full Movie Stream Test',
-          overview: 'Click Watch Now to stream full movies with Netflix-style controls.',
+          overview: 'Click Watch Now to stream full movies with Netflix-style controls and multiple server sources.',
           backdrop: 'https://images.unsplash.com/photo-1578632767115-351597cf2477?w=1200&auto=format&fit=crop&q=60',
           rating: '9.0',
           year: '2025'
@@ -193,6 +195,7 @@ export default function App() {
       <main className="flex-1 overflow-y-auto pb-24">
         {activeTab === 'home' && (
           <div className="space-y-6">
+            {/* Category Selector Chips */}
             <div className="flex gap-2 overflow-x-auto no-scrollbar px-4 pt-3">
               {CATEGORIES.map(cat => (
                 <button
@@ -207,6 +210,7 @@ export default function App() {
               ))}
             </div>
 
+            {/* Hero Section */}
             {heroMovie && (
               <div className="relative h-96 w-full group">
                 <img src={heroMovie.backdrop} alt={heroMovie.title} className="w-full h-full object-cover" />
@@ -242,6 +246,7 @@ export default function App() {
               </div>
             )}
 
+            {/* Movies Catalog Grid */}
             <div className="px-4 space-y-4">
               <h2 className="text-base font-bold flex items-center justify-between">
                 <span>{activeCategory.name} Catalog</span>
@@ -282,5 +287,167 @@ export default function App() {
                 placeholder="Search Bollywood, Hollywood, K-dramas..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-gray-900 border border-gray-800 rounded-xl pl-10 pr-4 py-3 text-xs focus:outline-none focus:border-red-60
+                className="w-full bg-gray-900 border border-gray-800 rounded-xl pl-10 pr-4 py-3 text-xs focus:outline-none focus:border-red-600 text-white"
+              />
+            </div>
+
+            <div className="grid grid-cols-3 gap-3">
+              {(searchResults.length > 0 ? searchResults : movies).map(movie => (
+                <div 
+                  key={movie.id} 
+                  onClick={() => startFullMovieStream(movie)}
+                  className="space-y-1 cursor-pointer"
+                >
+                  <div className="h-40 rounded-lg overflow-hidden border border-gray-800 bg-gray-900">
+                    <img src={movie.poster} alt={movie.title} className="w-full h-full object-cover" />
+                  </div>
+                  <p className="text-xs font-medium truncate">{movie.title}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'library' && (
+          <div className="p-4 space-y-4">
+            <h2 className="text-lg font-bold">My Watchlist ({watchlist.length})</h2>
+            {watchlist.length === 0 ? (
+              <p className="text-xs text-gray-500">No movies saved yet. Click (+) on any movie to add here.</p>
+            ) : (
+              <div className="grid grid-cols-3 gap-3">
+                {watchlist.map(movie => (
+                  <div key={movie.id} onClick={() => startFullMovieStream(movie)} className="cursor-pointer space-y-1">
+                    <img src={movie.poster} alt={movie.title} className="h-40 w-full object-cover rounded-lg" />
+                    <p className="text-xs font-medium truncate">{movie.title}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeTab === 'profile' && (
+          <div className="p-4 space-y-6">
+            <div className="flex items-center gap-4 bg-gray-900 p-4 rounded-xl border border-gray-800">
+              <div className="w-12 h-12 bg-red-600 rounded-full flex items-center justify-center text-lg font-bold">
+                M
+              </div>
+              <div>
+                <h3 className="font-bold text-sm">MoziHub Streamer</h3>
+                <p className="text-xs text-gray-400">API Status: {apiKey ? <span className="text-green-500 font-semibold">Active Key</span> : <span className="text-red-500">No Key Added</span>}</p>
+              </div>
+            </div>
+
+            <div className="bg-gray-900 p-4 rounded-xl border border-gray-800 space-y-3">
+              <h4 className="text-xs font-semibold text-gray-300 uppercase flex items-center gap-2">
+                <Key className="w-4 h-4 text-red-500" /> TMDB API Configuration
+              </h4>
+              <input 
+                type="text" 
+                value={apiKey} 
+                onChange={(e) => setApiKey(e.target.value)} 
+                placeholder="Paste TMDB API Key Here..."
+                className="w-full bg-black border border-gray-800 rounded-lg p-2.5 text-xs text-white font-mono focus:outline-none focus:border-red-600"
+              />
+            </div>
+          </div>
+        )}
+      </main>
+
+      {/* NETFLIX-STYLE STREAMING PLAYER OVERLAY WITH SANDBOX & ROTATE CONTROLS */}
+      {playingVideo && (
+        <div ref={playerRef} className="fixed inset-0 z-50 bg-black flex flex-col justify-between">
           
+          {/* Top Bar Controls */}
+          <div className="absolute top-0 left-0 right-0 p-3 bg-gradient-to-b from-black/90 via-black/50 to-transparent z-50 flex items-center justify-between">
+            <button 
+              onClick={() => setPlayingVideo(null)} 
+              className="p-2 bg-black/60 hover:bg-red-600 rounded-full text-white backdrop-blur transition"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </button>
+
+            <div className="text-center px-2">
+              <h3 className="font-bold text-xs truncate max-w-[160px]">{playingVideo.title}</h3>
+              <p className="text-[9px] text-red-500 font-bold uppercase tracking-widest">MoziHub HD Player</p>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {/* Aspect Ratio / Crop Switcher */}
+              <button 
+                onClick={cycleAspectMode} 
+                className="p-1.5 bg-black/70 border border-gray-700 rounded-lg text-xs font-semibold text-gray-300 flex items-center gap-1"
+                title="Change Aspect Ratio (Fit / Crop)"
+              >
+                <Crop className="w-3.5 h-3.5 text-red-500" />
+                <span className="uppercase text-[10px]">{aspectMode}</span>
+              </button>
+
+              {/* Server Switcher */}
+              <select
+                value={serverSource}
+                onChange={(e) => setServerSource(e.target.value)}
+                className="bg-black/80 border border-gray-700 text-[11px] px-2 py-1 rounded-lg text-gray-200 focus:outline-none"
+              >
+                <option value="server1">S1 (Fast)</option>
+                <option value="server2">S2 (Backup)</option>
+                <option value="server3">S3 (HD)</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Embedded Full Video iFrame with Pop-up Blocking Sandbox */}
+          <div className="relative w-full h-full bg-black flex items-center justify-center overflow-hidden">
+            <iframe 
+              src={getStreamUrl(playingVideo.id, serverSource)} 
+              title={playingVideo.title}
+                            className={`w-full h-full border-0 transition-all duration-300 ${
+                aspectMode === 'cover' ? 'scale-125 object-cover' : aspectMode === 'fill' ? 'scale-100 object-fill' : 'object-contain'
+              }`}
+              allow="autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+              allowFullScreen
+            />
+          </div>
+
+          {/* Bottom Bar Info & Fullscreen Rotate Control */}
+          <div className="absolute bottom-0 left-0 right-0 p-3 bg-gradient-to-t from-black via-black/80 to-transparent z-50 flex items-center justify-between text-xs text-gray-400">
+            <span className="flex items-center gap-1.5 text-[11px]">
+              <Tv className="w-4 h-4 text-red-600" /> External playback source
+            </span>
+            
+            <button 
+              onClick={toggleFullscreenRotate}
+              className="flex items-center gap-1 bg-red-600 hover:bg-red-700 text-white px-3 py-1.5 rounded-lg font-bold text-xs shadow-lg shadow-red-600/30"
+            >
+              <Maximize2 className="w-3.5 h-3.5" /> Rotate & Fullscreen
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Bottom Navigation */}
+      <nav className="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-black/90 backdrop-blur-md border-t border-gray-800 flex justify-around py-3 z-40">
+        {[
+          { id: 'home', label: 'Home', icon: Film },
+          { id: 'search', label: 'Search', icon: Search },
+          { id: 'library', label: 'Watchlist', icon: Heart },
+          { id: 'profile', label: 'Settings', icon: User }
+        ].map((tab) => {
+          const Icon = tab.icon;
+          return (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`flex flex-col items-center gap-1 text-[11px] font-medium transition ${
+                activeTab === tab.id ? 'text-red-600' : 'text-gray-500 hover:text-gray-300'
+              }`}
+            >
+              <Icon className="w-5 h-5" />
+              {tab.label}
+            </button>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}
